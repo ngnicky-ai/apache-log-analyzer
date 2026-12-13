@@ -1,0 +1,24 @@
+# Secrets & Environment
+.env
+.env.*
+!.env.example
+
+# Excluded sample / test log directories
+samples/
+test_sample/
+
+# Build & Publish outputs
+bin/
+obj/
+publish/
+release/
+*.user
+*.suo
+*.cache
+.vs/
+.vscode/
+TestResults/
+*.log
+*.tmp
+Thumbs.db
+.DS_Store
