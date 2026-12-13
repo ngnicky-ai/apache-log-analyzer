@@ -40,7 +40,7 @@
                                FontWeight="Bold"
                                VerticalAlignment="Center"/>
                     <Border Background="#1E3A5F" CornerRadius="4" Padding="8,2" Margin="12,0,0,0" VerticalAlignment="Center">
-                        <TextBlock Text="대표 Apache/Nginx 후보 경로 자동 탐색 · sudo 지원"
+                        <TextBlock Text="대표 Apache/Nginx 경로 + Docker 컨테이너 웹 로그 자동 탐색 · sudo 지원"
                                    Foreground="#BAE6FD"
                                    FontSize="11"/>
                     </Border>
@@ -136,7 +136,8 @@
                     </StackPanel>
 
                     <StackPanel Grid.Column="4" Orientation="Vertical" VerticalAlignment="Bottom">
-                        <CheckBox x:Name="ChkUseSudo" Content="관리자 권한(sudo) 사용" IsChecked="True" FontSize="12" Margin="0,0,0,3"/>
+                        <CheckBox x:Name="ChkUseSudo" Content="관리자 권한(sudo) 사용" IsChecked="True" FontSize="12" Margin="0,0,0,2"/>
+                        <CheckBox x:Name="ChkIncludeDocker" Content="Docker 컨테이너 웹 로그 포함" IsChecked="True" FontSize="12" Foreground="#0F766E" FontWeight="SemiBold" Margin="0,0,0,2"/>
                         <CheckBox x:Name="ChkIncludeErrorLogs" Content="error.log 포함 표시" IsChecked="False" FontSize="11.5" Foreground="#64748B"/>
                     </StackPanel>
                 </Grid>
@@ -171,7 +172,7 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
-                    <TextBlock Grid.Row="0" Text="탐색된 대표 후보 경로" FontSize="13" FontWeight="Bold" Foreground="#0F172A" Margin="0,0,0,8"/>
+                    <TextBlock Grid.Row="0" Text="탐색된 호스트 경로 및 Docker 컨테이너" FontSize="13" FontWeight="Bold" Foreground="#0F172A" Margin="0,0,0,8"/>
                     <DataGrid x:Name="DirsGrid" Grid.Row="1" Style="{StaticResource ModernDataGrid}">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="경로" Binding="{Binding Path}" Width="*"/>
@@ -201,10 +202,11 @@
 
                     <DataGrid x:Name="FilesGrid" Grid.Row="1" Style="{StaticResource ModernDataGrid}" IsReadOnly="False">
                         <DataGrid.Columns>
-                            <DataGridCheckBoxColumn Header="선택" Binding="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" Width="48"/>
-                            <DataGridTextColumn Header="원격 파일 경로" Binding="{Binding RemotePath}" Width="*" IsReadOnly="True"/>
-                            <DataGridTextColumn Header="크기" Binding="{Binding SizeText}" Width="82" IsReadOnly="True"/>
-                            <DataGridTextColumn Header="최근 수정 시각" Binding="{Binding LastModifiedText}" Width="138" IsReadOnly="True"/>
+                            <DataGridCheckBoxColumn Header="선택" Binding="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" Width="46"/>
+                            <DataGridTextColumn Header="출처" Binding="{Binding SourceBadgeText}" Width="125" IsReadOnly="True" FontWeight="SemiBold"/>
+                            <DataGridTextColumn Header="원격 로그 경로" Binding="{Binding DisplayPath}" Width="*" IsReadOnly="True"/>
+                            <DataGridTextColumn Header="크기" Binding="{Binding SizeText}" Width="78" IsReadOnly="True"/>
+                            <DataGridTextColumn Header="최근 수정 / 비고" Binding="{Binding LastModifiedText}" Width="136" IsReadOnly="True"/>
                         </DataGrid.Columns>
                     </DataGrid>
                 </Grid>

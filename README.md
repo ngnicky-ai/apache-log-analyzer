@@ -8,7 +8,7 @@ Windows 환경에서 **Apache HTTP Server 액세스 로그**를 **파일 또는 
 
 - **유연한 로그 입력 (파일 / 디렉터리 / Linux SSH 원격 수집 / 드래그 앤 드롭)**
   - 단일/복수 로그 파일(`.log`, `.txt`, `.gz` 압축 로그 지원) 선택 또는 디렉터리 단위(하위 폴더 포함) 자동 탐색
-  - **Linux SSH 원격 수집**: 리눅스 서버에 SSH로 연결해 대표 웹 로그 후보 경로(`/var/log/apache2`, `/var/log/httpd`, `/var/log/nginx`, `/usr/local/apache2/logs`, `/opt/lampp/logs`, `/opt/bitnami/apache2/logs` 등 + Apache 설정 `CustomLog` 자동 추출)를 탐색하고 `sudo` 권한으로 `.gz` 로테이션 로그까지 수집·즉시 분석
+  - **Linux SSH + Docker 컨테이너 원격 수집**: 리눅스 서버에 SSH로 연결해 호스트 대표 웹 로그 후보 경로(`/var/log/apache2`, `/var/log/httpd`, `/var/log/nginx`, `/usr/local/apache2/logs`, `/opt/lampp/logs`, `/opt/bitnami/apache2/logs` 등 + `CustomLog` 자동 추출)와 **Docker 컨테이너 내부 웹 로그 파일(`docker exec`) 및 표준 출력(`docker logs`)**을 함께 탐색·수집(`sudo` 및 `.gz` 압축 로그 지원)하고 즉시 보안 분석 실행
   - Apache Combined, Common, VHost 접두어, IPv6(`::1`), 공백 포함 공격 페이로드 URL, 포렌식 NUL 패딩 로그 파싱 지원
 - **기간(5일전·10일전 등) 및 특정 요일 필터링**
   - `최근 1일/3일/5일/7일/10일/30일`, `직접 일수(N일전)`, `날짜 범위 지정` 및 **기준일 선택(`로그 최신일 기준` / `오늘 기준`)** 지원

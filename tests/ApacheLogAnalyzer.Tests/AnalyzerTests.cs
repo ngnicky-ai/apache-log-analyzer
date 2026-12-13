@@ -294,4 +294,58 @@ public class AnalyzerTests(ITestOutputHelper output)
         output.WriteLine($"Analyzed SSH Logs: TotalRequests={analysis.TotalRequests}, UniqueIPs={analysis.UniqueIpCount}, Detections={analysis.ThreatGroupCount}");
         Assert.True(analysis.LoadedFiles.Count > 0);
     }
+
+    [Fact]
+    public async Task SshLogCollector_ShouldDiscoverAndCollectDockerContainerLogs_FromKaliServer()
+    {
+        // Only run when local test VM 192.168.133.145:22 is reachable
+        using var tcp = new System.Net.Sockets.TcpClient();
+        var connectTask = tcp.ConnectAsync("192.168.133.145", 22);
+        if (await Task.WhenAny(connectTask, Task.Delay(1500)) != connectTask || !tcp.Connected)
+            return;
+
+        var ssh = new SshLogCollectorService();
+        var req = new SshConnectionRequest
+        {
+            Host = "192.168.133.145",
+            Port = 22,
+            Username = "kali",
+            Password = "kali",
+            UseSudo = true,
+            IncludeDockerContainers = true
+        };
+
+        var discovery = await ssh.DiscoverWebLogsAsync(req);
+        output.WriteLine($"Docker SSH Discovery Success={discovery.Success} | Error={discovery.ErrorMessage}");
+        output.WriteLine($"Host={discovery.ServerHostname} | OS={discovery.ServerOsInfo} | Sudo={discovery.SudoStatus} | Docker={discovery.DockerStatus}");
+        foreach (var c in discovery.DiscoveredContainers)
+            output.WriteLine($"  Container: {c.Name} ({c.Image}) | {c.Status} | Logs={c.DiscoveredLogCount}");
+        foreach (var f in discovery.DiscoveredFiles)
+            output.WriteLine($"  Discovered: [{f.SourceBadgeText}] {f.DisplayPath} ({f.SizeText}, selected={f.IsSelected}, {f.LastModifiedText})");
+
+        Assert.True(discovery.Success, discovery.ErrorMessage);
+        Assert.True(discovery.DockerAvailable);
+        Assert.NotEmpty(discovery.DiscoveredContainers);
+
+        var dockerSelected = discovery.DiscoveredFiles
+            .Where(f => f.SourceType != RemoteLogSourceType.HostFile && f.IsSelected)
+            .ToList();
+        Assert.NotEmpty(dockerSelected);
+
+        var collected = await ssh.CollectFilesAsync(req, dockerSelected);
+        output.WriteLine($"Docker Collect Success={collected.Success} | Downloaded={collected.DownloadedFiles.Count} | Dir={collected.LocalDirectory}");
+        foreach (var w in collected.Warnings)
+            output.WriteLine($"  Warning: {w}");
+
+        Assert.True(collected.Success, collected.ErrorMessage);
+        Assert.NotEmpty(collected.DownloadedFiles);
+
+        var analytics = new AnalyticsService();
+        var analysis = await analytics.AnalyzePathsAsync(collected.DownloadedFiles, customSourceDisplayName: "SSH/Docker: 192.168.133.145");
+        output.WriteLine($"Analyzed Docker Web Logs: TotalRequests={analysis.TotalRequests}, UniqueIPs={analysis.UniqueIpCount}, Detections={analysis.ThreatGroupCount}");
+        foreach (var det in analysis.Detections.Take(8))
+            output.WriteLine($"  Threat [{det.SeverityLabel}] {det.Category}: {det.Title} ({det.Count}건)");
+
+        Assert.True(analysis.TotalRequests > 0);
+    }
 }

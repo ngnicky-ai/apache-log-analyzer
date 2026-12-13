@@ -61,7 +61,7 @@
                             Style="{StaticResource HeaderPrimaryButton}"
                             Background="#059669"
                             Command="{Binding OpenSshCollectorCommand}"
-                            ToolTip="리눅스 서버에 SSH 연결하여 대표 Apache/Nginx 로그 경로에서 자동 수집 및 점검합니다"/>
+                            ToolTip="리눅스 호스트 및 Docker 컨테이너의 Apache/Nginx 웹 로그를 SSH로 자동 탐색·수집하여 분석합니다"/>
 
                     <Button Content="샘플 폴더 분석"
                             Style="{StaticResource HeaderSecondaryButton}"

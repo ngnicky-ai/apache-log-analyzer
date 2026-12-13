@@ -43,6 +43,7 @@ public partial class SshCollectorWindow : Window
             Username = TxtUser.Text.Trim(),
             Password = PwdBox.Password,
             UseSudo = ChkUseSudo.IsChecked == true,
+            IncludeDockerContainers = ChkIncludeDocker.IsChecked == true,
             IncludeErrorLogs = ChkIncludeErrorLogs.IsChecked == true,
             CustomPathsText = TxtCustomPaths.Text,
             ModifiedWithinDays = modifiedDays
@@ -91,7 +92,7 @@ public partial class SshCollectorWindow : Window
                 return;
             }
 
-            TxtServerMeta.Text = $"{result.ServerHostname} ({result.ServerOsInfo}) · {result.SudoStatus}";
+            TxtServerMeta.Text = $"{result.ServerHostname} ({result.ServerOsInfo}) · {result.SudoStatus} · {result.DockerStatus}";
 
             foreach (var d in result.CheckedDirectories)
                 _checkedDirs.Add(d);
@@ -99,16 +100,19 @@ public partial class SshCollectorWindow : Window
             foreach (var f in result.DiscoveredFiles)
                 _discoveredFiles.Add(f);
 
-            TxtFilesHeader.Text = $"발견된 웹 로그 파일 ({_discoveredFiles.Count}개)";
+            int dockerLogsCount = _discoveredFiles.Count(f => f.SourceType != RemoteLogSourceType.HostFile);
+            TxtFilesHeader.Text = dockerLogsCount > 0
+                ? $"발견된 웹 로그 파일 ({_discoveredFiles.Count}개 · Docker {dockerLogsCount}개)"
+                : $"발견된 웹 로그 파일 ({_discoveredFiles.Count}개)";
             BtnCollect.IsEnabled = _discoveredFiles.Count > 0;
 
             if (_discoveredFiles.Count == 0)
             {
-                ShowBanner("후보 경로에서 0바이트 초과 웹 액세스 로그를 찾지 못했습니다. 추가 경로를 입력하거나 기간 필터를 '전체 파일'로 변경해 보세요.", isError: false);
+                ShowBanner("후보 경로 및 Docker 컨테이너에서 웹 액세스 로그를 찾지 못했습니다. 추가 경로를 입력하거나 기간 필터를 '전체 파일'로 변경해 보세요.", isError: false);
             }
             else
             {
-                ShowBanner($"탐색 완료: {result.ServerHostname}에서 {_discoveredFiles.Count}개의 로그 파일을 발견했습니다. 수집할 파일을 선택한 뒤 '선택 로그 수집 및 분석 시작'을 누르세요.", isError: false);
+                ShowBanner($"탐색 완료: {result.ServerHostname}에서 {_discoveredFiles.Count}개 로그(Docker 컨테이너 {result.DiscoveredContainers.Count}개 확인)를 발견했습니다. 수집할 항목을 선택한 뒤 '선택 로그 수집 및 분석 시작'을 누르세요.", isError: false);
             }
         }
         finally
@@ -147,8 +151,11 @@ public partial class SshCollectorWindow : Window
                 return;
             }
 
+            var hasDocker = selected.Any(f => f.SourceType != RemoteLogSourceType.HostFile);
             CollectedLocalFiles = res.DownloadedFiles;
-            CollectedSourceDisplayName = $"SSH: {req.Host} ({res.DownloadedFiles.Count}개 파일)";
+            CollectedSourceDisplayName = hasDocker
+                ? $"SSH/Docker: {req.Host} ({res.DownloadedFiles.Count}개 파일)"
+                : $"SSH: {req.Host} ({res.DownloadedFiles.Count}개 파일)";
             DialogResult = true;
             Close();
         }
