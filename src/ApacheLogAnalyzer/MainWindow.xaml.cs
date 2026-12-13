@@ -21,6 +21,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         _viewModel = new MainViewModel();
         _viewModel.ShodanLookupRequested += OpenShodanLookupWindow;
+        _viewModel.SshCollectorRequested += OpenSshCollectorWindow;
         DataContext = _viewModel;
     }
 
@@ -31,6 +32,20 @@ public partial class MainWindow : Window
             Owner = this
         };
         window.Show();
+    }
+
+    private async void OpenSshCollectorWindow()
+    {
+        var window = new SshCollectorWindow
+        {
+            Owner = this
+        };
+        if (window.ShowDialog() == true && window.CollectedLocalFiles.Count > 0)
+        {
+            await _viewModel.AnalyzeSshCollectedFilesAsync(
+                window.CollectedLocalFiles,
+                window.CollectedSourceDisplayName);
+        }
     }
 
     private void SetZoom(double newZoom)

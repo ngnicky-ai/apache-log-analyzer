@@ -4,8 +4,11 @@ public sealed class AnalysisResult
 {
     public string SourceDisplayName { get; set; } = string.Empty;
     public List<LoadedFileInfo> LoadedFiles { get; set; } = [];
+    public List<ApacheLogEntry> AllParsedEntries { get; set; } = [];
     public List<ApacheLogEntry> Entries { get; set; } = [];
     public List<ThreatDetection> Detections { get; set; } = [];
+    public LogTimeFilter ActiveTimeFilter { get; set; } = new();
+    public string ActiveTimeFilterSummary { get; set; } = "전체 기간 · 모든 요일";
 
     public List<IpStatItem> IpStats { get; set; } = [];
     public List<UrlStatItem> UrlStats { get; set; } = [];
@@ -13,6 +16,7 @@ public sealed class AnalysisResult
     public List<StatusGroupSummary> StatusGroups { get; set; } = [];
     public List<TimelineBucket> Timeline { get; set; } = [];
 
+    public int UnfilteredTotalRequests => AllParsedEntries.Count;
     public int TotalRequests => Entries.Count;
     public int TotalSkippedLines => LoadedFiles.Sum(f => f.SkippedLines);
     public long TotalFileBytes => LoadedFiles.Sum(f => f.FileSizeBytes);

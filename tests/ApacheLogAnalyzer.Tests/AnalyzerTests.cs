@@ -214,4 +214,84 @@ public class AnalyzerTests(ITestOutputHelper output)
             Assert.True(second.FromCache);
         }
     }
+
+    [Fact]
+    public void LogTimeFilter_ShouldFilterBy_LastNDays_And_SpecificDaysOfWeek()
+    {
+        var parser = new ApacheLogParser();
+        // 2026-12-01 (Tue), 2026-12-05 (Sat), 2026-12-09 (Wed), 2026-12-11 (Fri), 2026-12-13 (Sun)
+        var lines = new[]
+        {
+            "1.1.1.1 - - [01/Dec/2026:10:00:00 +0900] \"GET /a HTTP/1.1\" 200 100 \"-\" \"UA\"",
+            "1.1.1.2 - - [05/Dec/2026:10:00:00 +0900] \"GET /b HTTP/1.1\" 200 100 \"-\" \"UA\"",
+            "1.1.1.3 - - [09/Dec/2026:10:00:00 +0900] \"GET /c HTTP/1.1\" 200 100 \"-\" \"UA\"",
+            "1.1.1.4 - - [11/Dec/2026:10:00:00 +0900] \"GET /d HTTP/1.1\" 200 100 \"-\" \"UA\"",
+            "1.1.1.5 - - [13/Dec/2026:10:00:00 +0900] \"GET /e HTTP/1.1\" 200 100 \"-\" \"UA\""
+        };
+        var entries = lines.Select((l, i) => parser.ParseLine(l, i + 1, "t.log")!).ToList();
+
+        // 5 days from latest (Dec 13 -> Dec 8..13): should match Dec 9, 11, 13 (3 entries)
+        var f5 = new LogTimeFilter { RangeMode = TimeRangeMode.LastNDays, ReferenceMode = ReferenceDateMode.LogLatest, DaysAgo = 5 };
+        var r5 = f5.Apply(entries, out _);
+        Assert.Equal(3, r5.Count);
+
+        // 10 days from latest (Dec 13 -> Dec 3..13): should match Dec 5, 9, 11, 13 (4 entries)
+        var f10 = new LogTimeFilter { RangeMode = TimeRangeMode.LastNDays, ReferenceMode = ReferenceDateMode.LogLatest, DaysAgo = 10 };
+        var r10 = f10.Apply(entries, out _);
+        Assert.Equal(4, r10.Count);
+
+        // Weekend only (Sat + Sun): Dec 5 (Sat) and Dec 13 (Sun)
+        var fWeekend = new LogTimeFilter
+        {
+            RangeMode = TimeRangeMode.All,
+            AllowedDays = [DayOfWeek.Saturday, DayOfWeek.Sunday]
+        };
+        var rWeekend = fWeekend.Apply(entries, out _);
+        Assert.Equal(2, rWeekend.Count);
+        Assert.All(rWeekend, e => Assert.True(e.Timestamp.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday));
+    }
+
+    [Fact]
+    public async Task SshLogCollector_ShouldDiscoverAndCollectLogs_FromTestLinuxServer()
+    {
+        // Only run when local test VM 192.168.133.128:22 is reachable
+        using var tcp = new System.Net.Sockets.TcpClient();
+        var connectTask = tcp.ConnectAsync("192.168.133.128", 22);
+        if (await Task.WhenAny(connectTask, Task.Delay(1500)) != connectTask || !tcp.Connected)
+            return;
+
+        var ssh = new SshLogCollectorService();
+        var req = new SshConnectionRequest
+        {
+            Host = "192.168.133.128",
+            Port = 22,
+            Username = "msfadmin",
+            Password = "msfadmin",
+            UseSudo = true
+        };
+
+        var discovery = await ssh.DiscoverWebLogsAsync(req);
+        output.WriteLine($"SSH Discovery Success={discovery.Success} | Error={discovery.ErrorMessage}");
+        output.WriteLine($"Host={discovery.ServerHostname} | OS={discovery.ServerOsInfo} | Sudo={discovery.SudoStatus}");
+        foreach (var d in discovery.CheckedDirectories.Where(x => x.Exists))
+            output.WriteLine($"  Existing Dir: {d.Path} -> {d.StatusText}");
+        foreach (var f in discovery.DiscoveredFiles)
+            output.WriteLine($"  Found File: {f.RemotePath} ({f.SizeText}, modified {f.LastModifiedText})");
+
+        Assert.True(discovery.Success, discovery.ErrorMessage);
+        Assert.NotEmpty(discovery.DiscoveredFiles);
+
+        var collected = await ssh.CollectFilesAsync(req, discovery.DiscoveredFiles.Take(5).ToList());
+        output.WriteLine($"SSH Collect Success={collected.Success} | Downloaded={collected.DownloadedFiles.Count} | Dir={collected.LocalDirectory}");
+        foreach (var w in collected.Warnings)
+            output.WriteLine($"  Warning: {w}");
+
+        Assert.True(collected.Success, collected.ErrorMessage);
+        Assert.NotEmpty(collected.DownloadedFiles);
+
+        var analytics = new AnalyticsService();
+        var analysis = await analytics.AnalyzePathsAsync(collected.DownloadedFiles, customSourceDisplayName: "SSH: 192.168.133.128");
+        output.WriteLine($"Analyzed SSH Logs: TotalRequests={analysis.TotalRequests}, UniqueIPs={analysis.UniqueIpCount}, Detections={analysis.ThreatGroupCount}");
+        Assert.True(analysis.LoadedFiles.Count > 0);
+    }
 }

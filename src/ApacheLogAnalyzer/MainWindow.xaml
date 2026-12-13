@@ -27,6 +27,7 @@
         </Grid.LayoutTransform>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="28"/>
         </Grid.RowDefinitions>
@@ -55,6 +56,12 @@
                             Style="{StaticResource HeaderPrimaryButton}"
                             Background="#0284C7"
                             Command="{Binding OpenFolderCommand}"/>
+
+                    <Button Content="Linux SSH 수집"
+                            Style="{StaticResource HeaderPrimaryButton}"
+                            Background="#059669"
+                            Command="{Binding OpenSshCollectorCommand}"
+                            ToolTip="리눅스 서버에 SSH 연결하여 대표 Apache/Nginx 로그 경로에서 자동 수집 및 점검합니다"/>
 
                     <Button Content="샘플 폴더 분석"
                             Style="{StaticResource HeaderSecondaryButton}"
@@ -104,8 +111,107 @@
             </Grid>
         </Border>
 
+        <!-- ==================== GLOBAL PERIOD & DAY-OF-WEEK FILTER BAR ==================== -->
+        <Border Grid.Row="1"
+                Background="#F8FAFC"
+                BorderBrush="#D5DCE6"
+                BorderThickness="0,0,0,1"
+                Padding="14,7"
+                Visibility="{Binding HasResult, Converter={StaticResource BoolToVis}}">
+            <DockPanel LastChildFill="False">
+                <!-- Left: Period + Reference + Day-of-week controls -->
+                <WrapPanel DockPanel.Dock="Left" VerticalAlignment="Center">
+                    <TextBlock Text="기간 필터:" FontSize="12" FontWeight="SemiBold" Foreground="#475569" VerticalAlignment="Center" Margin="0,0,6,0"/>
+
+                    <ComboBox ItemsSource="{Binding PeriodPresetOptions}"
+                              SelectedItem="{Binding SelectedPeriodPreset}"
+                              Width="136"
+                              Height="26"
+                              FontSize="12"
+                              VerticalContentAlignment="Center"
+                              Margin="0,0,6,0"/>
+
+                    <!-- Custom N days ago -->
+                    <StackPanel Orientation="Horizontal"
+                                VerticalAlignment="Center"
+                                Margin="0,0,6,0"
+                                Visibility="{Binding IsCustomDaysVisible, Converter={StaticResource BoolToVis}}">
+                        <TextBox Text="{Binding CustomDaysAgoText, UpdateSourceTrigger=PropertyChanged}"
+                                 Width="44"
+                                 Height="26"
+                                 VerticalContentAlignment="Center"
+                                 HorizontalContentAlignment="Center"
+                                 FontSize="12"
+                                 BorderBrush="#CBD5E1"/>
+                        <TextBlock Text="일 전~" FontSize="12" Foreground="#475569" VerticalAlignment="Center" Margin="4,0,0,0"/>
+                    </StackPanel>
+
+                    <!-- Specific Date Range -->
+                    <StackPanel Orientation="Horizontal"
+                                VerticalAlignment="Center"
+                                Margin="0,0,6,0"
+                                Visibility="{Binding IsDateRangeVisible, Converter={StaticResource BoolToVis}}">
+                        <DatePicker SelectedDate="{Binding FilterStartDate}" Width="116" Height="26" FontSize="11.5"/>
+                        <TextBlock Text="~" VerticalAlignment="Center" Margin="4,0" Foreground="#64748B"/>
+                        <DatePicker SelectedDate="{Binding FilterEndDate}" Width="116" Height="26" FontSize="11.5"/>
+                    </StackPanel>
+
+                    <!-- Reference Date Mode -->
+                    <ComboBox ItemsSource="{Binding ReferenceModeOptions}"
+                              SelectedItem="{Binding SelectedReferenceMode}"
+                              Width="128"
+                              Height="26"
+                              FontSize="11.8"
+                              VerticalContentAlignment="Center"
+                              Margin="0,0,10,0"
+                              Visibility="{Binding IsReferenceModeVisible, Converter={StaticResource BoolToVis}}"/>
+
+                    <Border Width="1" Height="18" Background="#CBD5E1" Margin="0,0,10,0"/>
+
+                    <TextBlock Text="요일:" FontSize="12" FontWeight="SemiBold" Foreground="#475569" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <ToggleButton Content="월" IsChecked="{Binding DayMon}" Style="{StaticResource DayPillToggleStyle}"/>
+                    <ToggleButton Content="화" IsChecked="{Binding DayTue}" Style="{StaticResource DayPillToggleStyle}"/>
+                    <ToggleButton Content="수" IsChecked="{Binding DayWed}" Style="{StaticResource DayPillToggleStyle}"/>
+                    <ToggleButton Content="목" IsChecked="{Binding DayThu}" Style="{StaticResource DayPillToggleStyle}"/>
+                    <ToggleButton Content="금" IsChecked="{Binding DayFri}" Style="{StaticResource DayPillToggleStyle}"/>
+                    <ToggleButton Content="토" IsChecked="{Binding DaySat}" Style="{StaticResource DayPillToggleStyle}"/>
+                    <ToggleButton Content="일" IsChecked="{Binding DaySun}" Style="{StaticResource DayPillToggleStyle}"/>
+
+                    <Button Content="평일" Style="{StaticResource SubtleButton}" Padding="6,2" FontSize="11" Margin="4,0,3,0" Command="{Binding SelectWeekdaysOnlyCommand}"/>
+                    <Button Content="주말" Style="{StaticResource SubtleButton}" Padding="6,2" FontSize="11" Margin="0,0,3,0" Command="{Binding SelectWeekendOnlyCommand}"/>
+                    <Button Content="전체" Style="{StaticResource SubtleButton}" Padding="6,2" FontSize="11" Margin="0,0,10,0" Command="{Binding SelectAllDaysCommand}"/>
+
+                    <Button Content="필터 적용"
+                            Style="{StaticResource PrimaryButton}"
+                            Padding="11,4"
+                            FontSize="12"
+                            Margin="0,0,5,0"
+                            Command="{Binding ApplyTimeFilterCommand}"/>
+                    <Button Content="초기화"
+                            Style="{StaticResource SubtleButton}"
+                            Padding="9,4"
+                            FontSize="12"
+                            Command="{Binding ResetTimeFilterCommand}"/>
+                </WrapPanel>
+
+                <!-- Right: Active filter summary pill -->
+                <Border DockPanel.Dock="Right"
+                        Background="#EFF6FF"
+                        BorderBrush="#BFDBFE"
+                        BorderThickness="1"
+                        CornerRadius="12"
+                        Padding="10,3"
+                        VerticalAlignment="Center">
+                    <TextBlock Text="{Binding TimeFilterSummaryBadge}"
+                               FontSize="11.5"
+                               FontWeight="SemiBold"
+                               Foreground="#1E40AF"/>
+                </Border>
+            </DockPanel>
+        </Border>
+
         <!-- ==================== EMPTY WELCOME / DROP ZONE ==================== -->
-        <Grid Grid.Row="1"
+        <Grid Grid.Row="2"
               Visibility="{Binding HasResult, Converter={StaticResource BoolToVisInv}}"
               Margin="28">
             <Border Background="#FFFFFF"
@@ -156,6 +262,13 @@
                                 FontSize="13.5"
                                 Command="{Binding OpenFolderCommand}"
                                 Margin="0,0,10,0"/>
+                        <Button Content="Linux SSH 원격 수집"
+                                Style="{StaticResource PrimaryButton}"
+                                Background="#059669"
+                                Padding="20,10"
+                                FontSize="13.5"
+                                Command="{Binding OpenSshCollectorCommand}"
+                                Margin="0,0,10,0"/>
                         <Button Content="내장 샘플 폴더 바로 분석"
                                 Style="{StaticResource SubtleButton}"
                                 Padding="18,10"
@@ -175,7 +288,7 @@
         </Grid>
 
         <!-- ==================== MAIN TAB WORKSPACE ==================== -->
-        <TabControl Grid.Row="1"
+        <TabControl Grid.Row="2"
                     SelectedIndex="{Binding SelectedTabIndex}"
                     Visibility="{Binding HasResult, Converter={StaticResource BoolToVis}}"
                     Background="#FFFFFF"
@@ -1002,7 +1115,7 @@
 
         <!-- ==================== DRAG & DROP OVERLAY ==================== -->
         <Border x:Name="DropOverlay"
-                Grid.Row="1"
+                Grid.Row="2"
                 Background="#CC0F172A"
                 Visibility="Collapsed"
                 IsHitTestVisible="False">
@@ -1021,7 +1134,7 @@
         </Border>
 
         <!-- ==================== BOTTOM STATUS BAR ==================== -->
-        <Border Grid.Row="2" Background="#F8FAFC" BorderBrush="#D5DCE6" BorderThickness="0,1,0,0" Padding="12,0">
+        <Border Grid.Row="3" Background="#F8FAFC" BorderBrush="#D5DCE6" BorderThickness="0,1,0,0" Padding="12,0">
             <DockPanel VerticalAlignment="Center">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                     <!-- Zoom Controls (Ctrl + Mouse Wheel) -->

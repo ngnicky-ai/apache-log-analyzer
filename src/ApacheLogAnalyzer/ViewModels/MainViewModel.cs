@@ -17,6 +17,15 @@ public sealed class MainViewModel : ViewModelBase
 
     public ShodanService ShodanService { get; } = new();
     public event Action<string?>? ShodanLookupRequested;
+    public event Action? SshCollectorRequested;
+
+    // Period & Day-of-Week Filter State
+    private string _selectedPeriodPreset = "전체 기간";
+    private string _customDaysAgoText = "5";
+    private string _selectedReferenceMode = "로그 최신일 기준";
+    private DateTime? _filterStartDate;
+    private DateTime? _filterEndDate;
+    private bool _dayMon = true, _dayTue = true, _dayWed = true, _dayThu = true, _dayFri = true, _daySat = true, _daySun = true;
 
     private AnalysisResult? _result;
     private bool _isBusy;
@@ -57,6 +66,7 @@ public sealed class MainViewModel : ViewModelBase
     {
         OpenFilesCommand = new RelayCommand(async () => await OpenFilesAsync(), () => !IsBusy);
         OpenFolderCommand = new RelayCommand(async () => await OpenFolderAsync(), () => !IsBusy);
+        OpenSshCollectorCommand = new RelayCommand(() => SshCollectorRequested?.Invoke(), () => !IsBusy);
         LoadSamplesCommand = new RelayCommand(async () => await LoadSamplesAsync(), () => !IsBusy && HasSamplesDirectory);
         ReapplyRulesCommand = new RelayCommand(async () => await ReapplyRulesAsync(), () => !IsBusy && HasResult);
         OpenRulesFolderCommand = new RelayCommand(OpenRulesFolder);
@@ -92,6 +102,11 @@ public sealed class MainViewModel : ViewModelBase
             if (p is string sev) SelectedSeverityFilter = sev;
         });
         LookupShodanCommand = new RelayCommand(ExecuteLookupShodan);
+        ApplyTimeFilterCommand = new RelayCommand(async () => await ApplyTimeFilterAsync(), () => !IsBusy && HasResult);
+        ResetTimeFilterCommand = new RelayCommand(async () => await ResetTimeFilterAsync(), () => !IsBusy && HasResult);
+        SelectAllDaysCommand = new RelayCommand(() => SetDays(true, true, true, true, true, true, true));
+        SelectWeekdaysOnlyCommand = new RelayCommand(() => SetDays(true, true, true, true, true, false, false));
+        SelectWeekendOnlyCommand = new RelayCommand(() => SetDays(false, false, false, false, false, true, true));
 
         SampleDirectoryPath = FindSamplesDirectory();
     }
@@ -109,10 +124,16 @@ public sealed class MainViewModel : ViewModelBase
     public ObservableCollection<ApacheLogEntry> FilteredLogs { get; } = [];
 
     public string[] StatusCategoryOptions { get; } = ["전체", "2xx", "3xx", "4xx", "5xx"];
+    public string[] PeriodPresetOptions { get; } =
+    [
+        "전체 기간", "최근 1일", "최근 3일", "최근 5일", "최근 7일", "최근 10일", "최근 30일", "직접 일수(N일전)", "날짜 범위 지정"
+    ];
+    public string[] ReferenceModeOptions { get; } = ["로그 최신일 기준", "오늘 기준"];
 
     // Commands
     public ICommand OpenFilesCommand { get; }
     public ICommand OpenFolderCommand { get; }
+    public ICommand OpenSshCollectorCommand { get; }
     public ICommand LoadSamplesCommand { get; }
     public ICommand ReapplyRulesCommand { get; }
     public ICommand OpenRulesFolderCommand { get; }
@@ -128,6 +149,11 @@ public sealed class MainViewModel : ViewModelBase
     public ICommand GoToDetectionsTabCommand { get; }
     public ICommand SetSeverityFilterCommand { get; }
     public ICommand LookupShodanCommand { get; }
+    public ICommand ApplyTimeFilterCommand { get; }
+    public ICommand ResetTimeFilterCommand { get; }
+    public ICommand SelectAllDaysCommand { get; }
+    public ICommand SelectWeekdaysOnlyCommand { get; }
+    public ICommand SelectWeekendOnlyCommand { get; }
 
     public string? SampleDirectoryPath { get; }
     public bool HasSamplesDirectory => !string.IsNullOrEmpty(SampleDirectoryPath);
@@ -150,6 +176,8 @@ public sealed class MainViewModel : ViewModelBase
                 OnPropertyChanged(nameof(TotalTrafficText));
                 OnPropertyChanged(nameof(ErrorRateText));
                 OnPropertyChanged(nameof(ThreatSeverityBreakdownText));
+                OnPropertyChanged(nameof(IsTimeFilterActive));
+                OnPropertyChanged(nameof(TimeFilterSummaryBadge));
                 RelayCommand.RaiseCanExecuteChanged();
             }
         }
@@ -323,6 +351,64 @@ public sealed class MainViewModel : ViewModelBase
         set => SetProperty(ref _selectedLogEntry, value);
     }
 
+    // Period & Day-of-Week Filter Properties
+    public string SelectedPeriodPreset
+    {
+        get => _selectedPeriodPreset;
+        set
+        {
+            if (SetProperty(ref _selectedPeriodPreset, value))
+            {
+                OnPropertyChanged(nameof(IsCustomDaysVisible));
+                OnPropertyChanged(nameof(IsDateRangeVisible));
+                OnPropertyChanged(nameof(IsReferenceModeVisible));
+            }
+        }
+    }
+
+    public string CustomDaysAgoText
+    {
+        get => _customDaysAgoText;
+        set => SetProperty(ref _customDaysAgoText, value);
+    }
+
+    public string SelectedReferenceMode
+    {
+        get => _selectedReferenceMode;
+        set => SetProperty(ref _selectedReferenceMode, value);
+    }
+
+    public DateTime? FilterStartDate
+    {
+        get => _filterStartDate;
+        set => SetProperty(ref _filterStartDate, value);
+    }
+
+    public DateTime? FilterEndDate
+    {
+        get => _filterEndDate;
+        set => SetProperty(ref _filterEndDate, value);
+    }
+
+    public bool DayMon { get => _dayMon; set => SetProperty(ref _dayMon, value); }
+    public bool DayTue { get => _dayTue; set => SetProperty(ref _dayTue, value); }
+    public bool DayWed { get => _dayWed; set => SetProperty(ref _dayWed, value); }
+    public bool DayThu { get => _dayThu; set => SetProperty(ref _dayThu, value); }
+    public bool DayFri { get => _dayFri; set => SetProperty(ref _dayFri, value); }
+    public bool DaySat { get => _daySat; set => SetProperty(ref _daySat, value); }
+    public bool DaySun { get => _daySun; set => SetProperty(ref _daySun, value); }
+
+    public bool IsCustomDaysVisible => SelectedPeriodPreset == "직접 일수(N일전)";
+    public bool IsDateRangeVisible => SelectedPeriodPreset == "날짜 범위 지정";
+    public bool IsReferenceModeVisible => SelectedPeriodPreset != "전체 기간" && SelectedPeriodPreset != "날짜 범위 지정";
+    public bool IsTimeFilterActive => Result?.ActiveTimeFilter.IsActive == true;
+
+    public string TimeFilterSummaryBadge => Result is null
+        ? string.Empty
+        : Result.ActiveTimeFilter.IsActive
+            ? $"적용 중: {Result.ActiveTimeFilterSummary} ({Result.TotalRequests:N0} / {Result.UnfilteredTotalRequests:N0}건)"
+            : $"전체 기간 · 모든 요일 ({Result.TotalRequests:N0}건)";
+
     // Formatted summary properties
     public string HeaderSourceSummary => Result is null
         ? "분석 대상 미선택"
@@ -395,7 +481,13 @@ public sealed class MainViewModel : ViewModelBase
         await AnalyzePathsAsync(paths);
     }
 
-    public async Task AnalyzePathsAsync(IEnumerable<string> paths)
+    public async Task AnalyzeSshCollectedFilesAsync(IReadOnlyList<string> localFiles, string sourceDisplayName)
+    {
+        if (localFiles.Count == 0 || IsBusy) return;
+        await AnalyzePathsAsync(localFiles, sourceDisplayName);
+    }
+
+    public async Task AnalyzePathsAsync(IEnumerable<string> paths, string? customSourceDisplayName = null)
     {
         _cts?.Cancel();
         _cts = new CancellationTokenSource();
@@ -410,7 +502,18 @@ public sealed class MainViewModel : ViewModelBase
 
         try
         {
-            var analysis = await _analyticsService.AnalyzePathsAsync(paths, includeSubdirectories: true, progress, _cts.Token);
+            ResetTimeFilterFieldsOnly();
+            var analysis = await _analyticsService.AnalyzePathsAsync(
+                paths,
+                includeSubdirectories: true,
+                progress,
+                _cts.Token,
+                customSourceDisplayName);
+
+            // Seed date pickers from discovered log span for convenient range picking
+            if (analysis.FirstTimestamp.HasValue) FilterStartDate = analysis.FirstTimestamp.Value.Date;
+            if (analysis.LastTimestamp.HasValue) FilterEndDate = analysis.LastTimestamp.Value.Date;
+
             ApplyResult(analysis);
             StatusMessage =
                 $"분석 완료: 파일 {analysis.LoadedFiles.Count}개, 로그 {analysis.TotalRequests:N0}건" +
@@ -431,6 +534,101 @@ public sealed class MainViewModel : ViewModelBase
         {
             IsBusy = false;
         }
+    }
+
+    public async Task ApplyTimeFilterAsync()
+    {
+        if (Result is null || IsBusy) return;
+
+        var filter = BuildCurrentTimeFilter();
+        _cts?.Cancel();
+        _cts = new CancellationTokenSource();
+        IsBusy = true;
+        ProgressValue = 25;
+
+        var progress = new Progress<AnalysisProgress>(p =>
+        {
+            StatusMessage = p.Message;
+            ProgressValue = p.Percentage;
+        });
+
+        try
+        {
+            var updated = await _analyticsService.ApplyTimeFilterAsync(Result, filter, progress, _cts.Token);
+            ApplyResult(updated);
+            StatusMessage =
+                $"기간/요일 필터 적용 완료 [{updated.ActiveTimeFilterSummary}]: {updated.TotalRequests:N0} / {updated.UnfilteredTotalRequests:N0}건, 보안 위협 그룹 {updated.ThreatGroupCount:N0}건 ({updated.ElapsedMilliseconds / 1000.0:F2}초)";
+            ProgressValue = 100;
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"기간 필터 오류: {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    public async Task ResetTimeFilterAsync()
+    {
+        ResetTimeFilterFieldsOnly();
+        if (Result is not null)
+            await ApplyTimeFilterAsync();
+    }
+
+    private void ResetTimeFilterFieldsOnly()
+    {
+        SelectedPeriodPreset = "전체 기간";
+        CustomDaysAgoText = "5";
+        SelectedReferenceMode = "로그 최신일 기준";
+        SetDays(true, true, true, true, true, true, true);
+    }
+
+    private void SetDays(bool mon, bool tue, bool wed, bool thu, bool fri, bool sat, bool sun)
+    {
+        DayMon = mon; DayTue = tue; DayWed = wed; DayThu = thu; DayFri = fri; DaySat = sat; DaySun = sun;
+    }
+
+    private LogTimeFilter BuildCurrentTimeFilter()
+    {
+        var filter = new LogTimeFilter
+        {
+            ReferenceMode = SelectedReferenceMode == "오늘 기준" ? ReferenceDateMode.Today : ReferenceDateMode.LogLatest,
+            StartDate = FilterStartDate,
+            EndDate = FilterEndDate,
+            AllowedDays = []
+        };
+
+        if (DayMon) filter.AllowedDays.Add(DayOfWeek.Monday);
+        if (DayTue) filter.AllowedDays.Add(DayOfWeek.Tuesday);
+        if (DayWed) filter.AllowedDays.Add(DayOfWeek.Wednesday);
+        if (DayThu) filter.AllowedDays.Add(DayOfWeek.Thursday);
+        if (DayFri) filter.AllowedDays.Add(DayOfWeek.Friday);
+        if (DaySat) filter.AllowedDays.Add(DayOfWeek.Saturday);
+        if (DaySun) filter.AllowedDays.Add(DayOfWeek.Sunday);
+
+        switch (SelectedPeriodPreset)
+        {
+            case "최근 1일": filter.RangeMode = TimeRangeMode.LastNDays; filter.DaysAgo = 1; break;
+            case "최근 3일": filter.RangeMode = TimeRangeMode.LastNDays; filter.DaysAgo = 3; break;
+            case "최근 5일": filter.RangeMode = TimeRangeMode.LastNDays; filter.DaysAgo = 5; break;
+            case "최근 7일": filter.RangeMode = TimeRangeMode.LastNDays; filter.DaysAgo = 7; break;
+            case "최근 10일": filter.RangeMode = TimeRangeMode.LastNDays; filter.DaysAgo = 10; break;
+            case "최근 30일": filter.RangeMode = TimeRangeMode.LastNDays; filter.DaysAgo = 30; break;
+            case "직접 일수(N일전)":
+                filter.RangeMode = TimeRangeMode.LastNDays;
+                filter.DaysAgo = int.TryParse(CustomDaysAgoText.Trim(), out var n) && n > 0 ? n : 5;
+                break;
+            case "날짜 범위 지정":
+                filter.RangeMode = TimeRangeMode.DateRange;
+                break;
+            default:
+                filter.RangeMode = TimeRangeMode.All;
+                break;
+        }
+
+        return filter;
     }
 
     public async Task ReapplyRulesAsync()

@@ -6,9 +6,13 @@ Windows 환경에서 **Apache HTTP Server 액세스 로그**를 **파일 또는 
 
 ## 주요 기능
 
-- **유연한 로그 입력 (파일 / 디렉터리 / 드래그 앤 드롭)**
+- **유연한 로그 입력 (파일 / 디렉터리 / Linux SSH 원격 수집 / 드래그 앤 드롭)**
   - 단일/복수 로그 파일(`.log`, `.txt`, `.gz` 압축 로그 지원) 선택 또는 디렉터리 단위(하위 폴더 포함) 자동 탐색
+  - **Linux SSH 원격 수집**: 리눅스 서버에 SSH로 연결해 대표 웹 로그 후보 경로(`/var/log/apache2`, `/var/log/httpd`, `/var/log/nginx`, `/usr/local/apache2/logs`, `/opt/lampp/logs`, `/opt/bitnami/apache2/logs` 등 + Apache 설정 `CustomLog` 자동 추출)를 탐색하고 `sudo` 권한으로 `.gz` 로테이션 로그까지 수집·즉시 분석
   - Apache Combined, Common, VHost 접두어, IPv6(`::1`), 공백 포함 공격 페이로드 URL, 포렌식 NUL 패딩 로그 파싱 지원
+- **기간(5일전·10일전 등) 및 특정 요일 필터링**
+  - `최근 1일/3일/5일/7일/10일/30일`, `직접 일수(N일전)`, `날짜 범위 지정` 및 **기준일 선택(`로그 최신일 기준` / `오늘 기준`)** 지원
+  - **요일 선택(`월·화·수·목·금·토·일`, 평일/주말/전체)** 조합으로 대시보드, 위협 탐지, IP/URL/상태 코드 통계를 즉시 재계산
 - **대시보드 (전면 통계 + 보안 위협 상세 해석)**
   - 전체 요청 수, 보안 위협 그룹(`심각 / 높음 / 보통 / 낮음`), 고유 IP/URL, 4xx/5xx 오류율 KPI 카드
   - 대시보드 전면에서 탐지된 위협에 대한 **설명 · 근거 로그 · MITRE ATT&CK 매핑 · 대응 권고**를 바로 확인
@@ -117,12 +121,12 @@ apache-log-analyzer/
 ├── src/ApacheLogAnalyzer/
 │   ├── Controls/                   # ThreatDetailPanel (위협 상세 해석 공통 컨트롤)
 │   ├── Converters/                 # WPF 값 변환기
-│   ├── Models/                     # 로그, 위협 탐지, 통계, Shodan 데이터 모델
+│   ├── Models/                     # 로그, 위협 탐지, 기간/요일 필터, 통계, Shodan, SSH 모델
 │   ├── Rules/                      # custom_rules.json (사용자 정의 탐지 규칙)
-│   ├── Services/                   # 로그 파서, 위협 탐지 엔진, 통계, 보고서, Shodan API
+│   ├── Services/                   # 로그 파서, 위협 탐지 엔진, 통계, 보고서, Shodan API, SSH 수집
 │   ├── Styles/                     # Theme.xaml
 │   ├── ViewModels/                 # MainViewModel, RelayCommand
-│   └── Views/                      # ShodanLookupWindow
+│   └── Views/                      # ShodanLookupWindow, SshCollectorWindow
 └── tests/ApacheLogAnalyzer.Tests/  # xUnit 단위 테스트
 ```
 

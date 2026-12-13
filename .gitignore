@@ -3,9 +3,10 @@
 .env.*
 !.env.example
 
-# Excluded sample / test log directories
+# Excluded sample / test log / local docs directories
 samples/
 test_sample/
+docs/
 
 # Build & Publish outputs
 bin/

@@ -14,7 +14,9 @@ public sealed class AnalyticsService
         IEnumerable<string> inputPaths,
         bool includeSubdirectories = true,
         IProgress<AnalysisProgress>? progress = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? customSourceDisplayName = null,
+        LogTimeFilter? initialTimeFilter = null)
     {
         var sw = Stopwatch.StartNew();
         var pathList = inputPaths.ToList();
@@ -25,16 +27,20 @@ public sealed class AnalyticsService
 
         var (entries, fileInfos) = await _parser.ParseFilesAsync(logFiles, progress, cancellationToken);
 
-        var sourceName = pathList.Count == 1
-            ? (Directory.Exists(pathList[0])
-                ? $"{Path.GetFileName(pathList[0].TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))} (폴더 · {fileInfos.Count}개 파일)"
-                : Path.GetFileName(pathList[0]))
-            : $"{Path.GetFileName(logFiles[0])} 외 {logFiles.Count - 1}개 파일";
+        var sourceName = !string.IsNullOrWhiteSpace(customSourceDisplayName)
+            ? customSourceDisplayName
+            : pathList.Count == 1
+                ? (Directory.Exists(pathList[0])
+                    ? $"{Path.GetFileName(pathList[0].TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))} (폴더 · {fileInfos.Count}개 파일)"
+                    : Path.GetFileName(pathList[0]))
+                : $"{Path.GetFileName(logFiles[0])} 외 {logFiles.Count - 1}개 파일";
 
+        var filter = initialTimeFilter?.Clone() ?? new LogTimeFilter();
         var result = await BuildAnalysisResultAsync(
             sourceName,
             entries,
             fileInfos,
+            filter,
             sw,
             progress,
             cancellationToken);
@@ -50,8 +56,26 @@ public sealed class AnalyticsService
         var sw = Stopwatch.StartNew();
         return await BuildAnalysisResultAsync(
             existing.SourceDisplayName,
-            existing.Entries,
+            existing.AllParsedEntries.Count > 0 ? existing.AllParsedEntries : existing.Entries,
             existing.LoadedFiles,
+            existing.ActiveTimeFilter.Clone(),
+            sw,
+            progress,
+            cancellationToken);
+    }
+
+    public async Task<AnalysisResult> ApplyTimeFilterAsync(
+        AnalysisResult existing,
+        LogTimeFilter timeFilter,
+        IProgress<AnalysisProgress>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        var sw = Stopwatch.StartNew();
+        return await BuildAnalysisResultAsync(
+            existing.SourceDisplayName,
+            existing.AllParsedEntries.Count > 0 ? existing.AllParsedEntries : existing.Entries,
+            existing.LoadedFiles,
+            timeFilter.Clone(),
             sw,
             progress,
             cancellationToken);
@@ -59,12 +83,14 @@ public sealed class AnalyticsService
 
     private async Task<AnalysisResult> BuildAnalysisResultAsync(
         string sourceDisplayName,
-        List<ApacheLogEntry> entries,
+        List<ApacheLogEntry> allParsedEntries,
         List<LoadedFileInfo> fileInfos,
+        LogTimeFilter timeFilter,
         Stopwatch sw,
         IProgress<AnalysisProgress>? progress,
         CancellationToken cancellationToken)
     {
+        var entries = timeFilter.Apply(allParsedEntries, out var filterSummary);
         var customRules = _ruleLoader.LoadRules();
 
         var detections = await Task.Run(
@@ -79,8 +105,11 @@ public sealed class AnalyticsService
             {
                 SourceDisplayName = sourceDisplayName,
                 LoadedFiles = fileInfos,
+                AllParsedEntries = allParsedEntries,
                 Entries = entries,
                 Detections = detections,
+                ActiveTimeFilter = timeFilter,
+                ActiveTimeFilterSummary = filterSummary,
                 CustomRulesLoadedCount = customRules.Count
             };
 
