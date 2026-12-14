@@ -34,11 +34,11 @@ public sealed class ThreatDetectionEngine
         @"\b(Yowai|Mirai|Mozi|Muhstik|Tsunami|XMRig)\b", RxOpts);
 
     private static readonly Regex WebShellRegex = new(
-        @"(/(?:exploit|webshell|shell|cmd|c99|r57|b374k|wso|alfa|backdoor|pwn|hack|up|eval|mini)[a-z0-9_\-]*\.(?:php\d?|jsp|jspx|asp|aspx)\b|[?&](?:cmd|exec|shell|system|passthru|eval)=)",
+        @"(/(?:[a-z0-9_\-]*(?:exploit|webshell|backdoor|c99|r57|b374k|wso|alfa)[a-z0-9_\-]*|(?:shell|cmd|pwn|hack|up|eval|mini)[a-z0-9_\-]*)\.(?:php\d?|phtml|jsp|jspx|asp|aspx)\b|/(?:images?|img|uploads?|files?|media|avatars?|tmp)/[^/?]+\.(?:php\d?|phtml|jsp|jspx|asp|aspx)\b|[?&](?:cmd|exec|shell|system|passthru|eval)=|[?&](?:c|command)=(?:ls|id|whoami|uname|cat|pwd|dir|ipconfig|net|phpinfo)\b)",
         RxOpts);
 
     private static readonly Regex SqlInjectionRegex = new(
-        @"(\bunion\s+(?:all\s+)?select\b|\bselect\b.{1,40}\bfrom\b|\binformation_schema\b|\bsleep\s*\(\s*\d+\s*\)|\bbenchmark\s*\(|\bwaitfor\s+delay\b|\bpg_sleep\s*\(|(?:'|%27)\s*(?:or|and)\s+(?:'|%27)?\d+(?:'|%27)?\s*=\s*(?:'|%27)?\d+|\bor\s+1\s*=\s*1\b|\bload_file\s*\(|\binto\s+(?:out|dump)file\b|\bxp_cmdshell\b|\b(?:extractvalue|updatexml)\s*\()",
+        @"(\bunion(?:\s|\+)+(?:all(?:\s|\+)+)?select\b|\bselect(?:\s|\+)+[^&]{1,50}(?:\s|\+)+from(?:\s|\+)|\binformation_schema\b|\bsleep\s*\(\s*\d+\s*\)|\bbenchmark\s*\(|\bwaitfor(?:\s|\+)+delay\b|\bpg_sleep\s*\(|(?:'|%27)\s*(?:or|and)\s+(?:'|%27)?\d+(?:'|%27)?\s*=\s*(?:'|%27)?\d+|\bor(?:\s|\+)+1\s*=\s*1\b|\bload_file\s*\(|\binto(?:\s|\+)+(?:out|dump)file\b|\bxp_cmdshell\b|\b(?:extractvalue|updatexml)\s*\()",
         RxOpts);
 
     private static readonly Regex PathTraversalRegex = new(
@@ -523,7 +523,7 @@ public sealed class ThreatDetectionEngine
                     "referer" => entry.Referer,
                     "method" => entry.Method,
                     "rawline" => entry.RawLine,
-                    _ => entry.DecodedUrl
+                    _ => $"{entry.RawUrl} {entry.DecodedUrl}"
                 };
 
                 if (string.IsNullOrEmpty(value) || value == "-")
@@ -636,7 +636,7 @@ public sealed class ThreatDetectionEngine
             SuccessSeverity: ThreatSeverity.Critical,
             MitreAttack: "T1505.003 Server Software Component: Web Shell",
             Pattern: WebShellRegex,
-            FieldSelector: e => e.DecodedUrl,
+            FieldSelector: e => $"{e.RawUrl} {e.DecodedUrl}",
             DescriptionBuilder: (ip, logs) =>
             {
                 bool has200 = logs.Any(l => l.StatusCode is >= 200 and < 300);

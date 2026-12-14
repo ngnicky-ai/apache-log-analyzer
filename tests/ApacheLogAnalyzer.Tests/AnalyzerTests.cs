@@ -348,4 +348,72 @@ public class AnalyzerTests(ITestOutputHelper output)
 
         Assert.True(analysis.TotalRequests > 0);
     }
+
+    [Fact]
+    public void ThreatEngine_ShouldDetect_AllPcapDerivedPatterns_WithoutDuplicatesOrFalsePositives()
+    {
+        var loader = new CustomRuleLoader();
+        var customRules = loader.LoadRules();
+
+        // Ensure all custom rule IDs are strictly unique
+        Assert.Equal(customRules.Count, customRules.Select(r => r.Id).Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        Assert.True(customRules.Count >= 9);
+
+        var parser = new ApacheLogParser();
+        var engine = new ThreatDetectionEngine();
+
+        var attackLines = new[]
+        {
+            // 01.pcapng: Unrestricted File Upload + PHP Backdoor in images/ + mquery SQL
+            "192.168.206.152 - - [14/Dec/2026:10:00:01 +0900] \"POST /bWAPP/unrestricted_file_upload.php HTTP/1.1\" 200 1200 \"-\" \"Mozilla/5.0\"",
+            "192.168.206.152 - - [14/Dec/2026:10:00:02 +0900] \"GET /bWAPP/images/php-backdoor.php?c=ls HTTP/1.1\" 200 840 \"-\" \"Mozilla/5.0\"",
+            "192.168.206.152 - - [14/Dec/2026:10:00:03 +0900] \"GET /bWAPP/images/php-backdoor.php?host=localhost&usr=root&mquery=select+*+from+users%3B HTTP/1.1\" 200 1920 \"-\" \"Mozilla/5.0\"",
+
+            // 03_hfs_exploit.pcapng: Rejetto HFS CVE-2014-6287 Macro Injection + wscript VBScript dropper
+            "192.168.130.164 - - [14/Dec/2026:10:01:01 +0900] \"GET /?search=%00{.save%7C%25TEMP%25%5CWttdHOW.vbs%7CSet%20x=CreateObject(%22Microsoft.XMLHTTP%22).} HTTP/1.1\" 200 512 \"-\" \"Mozilla/4.0\"",
+            "192.168.130.164 - - [14/Dec/2026:10:01:02 +0900] \"GET /?search=%00{.exec%7Cwscript.exe%20//B%20//NOLOGO%20%25TEMP%25%5CWttdHOW.vbs.} HTTP/1.1\" 200 256 \"-\" \"Mozilla/4.0\"",
+
+            // 2026-01-20-Lumma-Stealer: /api/set_agent + act=log
+            "10.1.20.101 - - [14/Dec/2026:10:02:01 +0900] \"POST /api/set_agent?id=9BADA70E0E57F241298E11CD1E79C8A1&token=f10567558438afa11fcb591110e8e4c5450a3d&agent=Chrome&act=log HTTP/1.1\" 200 64 \"-\" \"Mozilla/5.0\"",
+
+            // 2026-09-10-AMOS-Stealer: /api/bots/device-info, /api/tasks/ack, /api/feed/register
+            "10.9.10.26 - - [14/Dec/2026:10:03:01 +0900] \"POST /api/bots/device-info HTTP/1.1\" 200 32 \"-\" \"curl/8.7.1\"",
+            "10.9.10.26 - - [14/Dec/2026:10:03:02 +0900] \"GET /api/tasks/nXRcuuI6xw26GDOLeZiW0w?v=2.2 HTTP/1.1\" 200 128 \"-\" \"curl/8.7.1\"",
+            "10.9.10.26 - - [14/Dec/2026:10:03:03 +0900] \"POST /api/tasks/ack HTTP/1.1\" 200 16 \"-\" \"curl/8.7.1\"",
+
+            // 2026-09-24-Macfinder-ClickFix: hex slug ?force=1, /api/shell/agent, /api/credentials, /api/t
+            "10.9.24.143 - - [14/Dec/2026:10:04:01 +0900] \"GET /8031e818c7a46?force=1 HTTP/1.1\" 200 4096 \"-\" \"curl/8.7.1\"",
+            "10.9.24.143 - - [14/Dec/2026:10:04:02 +0900] \"GET /api/shell/agent HTTP/1.1\" 200 2048 \"-\" \"Go-http-client/1.1\"",
+            "10.9.24.143 - - [14/Dec/2026:10:04:03 +0900] \"POST /api/credentials HTTP/1.1\" 200 64 \"-\" \"Go-http-client/1.1\"",
+            "10.9.24.143 - - [14/Dec/2026:10:04:04 +0900] \"POST /api/t HTTP/1.1\" 200 16 \"-\" \"Go-http-client/1.1\""
+        };
+
+        var benignLines = new[]
+        {
+            "203.0.113.10 - - [14/Dec/2026:10:05:01 +0900] \"GET /images/logo.png HTTP/1.1\" 200 5412 \"-\" \"Mozilla/5.0\"",
+            "203.0.113.10 - - [14/Dec/2026:10:05:02 +0900] \"GET /api/products?id=120&sort=price HTTP/1.1\" 200 3210 \"-\" \"Mozilla/5.0\"",
+            "203.0.113.10 - - [14/Dec/2026:10:05:03 +0900] \"GET /?search=wireless+mouse HTTP/1.1\" 200 8420 \"-\" \"Mozilla/5.0\""
+        };
+
+        var allEntries = attackLines.Concat(benignLines).Select((l, i) =>
+        {
+            var e = parser.ParseLine(l, i + 1, "pcap_sim.log")!;
+            e.GlobalIndex = i + 1;
+            return e;
+        }).ToList();
+
+        var detections = engine.Analyze(allEntries, customRules);
+
+        Assert.Contains(detections, d => d.RuleId == "CUSTOM-UPLOAD-ENDPOINT-ABUSE" && d.SourceIp == "192.168.206.152");
+        Assert.Contains(detections, d => d.RuleId == "SIG-WEBSHELL" && d.SourceIp == "192.168.206.152" && d.Severity == ThreatSeverity.Critical);
+        Assert.Contains(detections, d => d.RuleId == "SIG-SQLI" && d.SourceIp == "192.168.206.152");
+        Assert.Contains(detections, d => d.RuleId == "CUSTOM-HFS-MACRO-RCE" && d.SourceIp == "192.168.130.164");
+        Assert.Contains(detections, d => d.RuleId == "CUSTOM-LUMMA-STEALER-C2" && d.SourceIp == "10.1.20.101");
+        Assert.Contains(detections, d => d.RuleId == "CUSTOM-AMOS-STEALER-C2" && d.SourceIp == "10.9.10.26");
+        Assert.Contains(detections, d => d.RuleId == "CUSTOM-CLICKFIX-STAGER" && d.SourceIp == "10.9.24.143");
+        Assert.Contains(detections, d => d.RuleId == "CUSTOM-CREDENTIAL-EXFIL-C2" && d.SourceIp == "10.9.24.143");
+
+        // Zero false positives on benign traffic
+        Assert.DoesNotContain(detections, d => d.SourceIp == "203.0.113.10");
+    }
 }

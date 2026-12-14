@@ -19,7 +19,7 @@ Windows 환경에서 **Apache HTTP Server 액세스 로그**를 **파일 또는 
   - 시간대별 정상/위협 트래픽 추이, HTTP 상태 코드 분포, 상위 접속 IP / URL 통계 및 더블 클릭 교차 필터링
 - **보안 위협 자동 탐지 및 그룹화**
   - **공격 체인 상관 분석**: GitStack RCE(CVE-2018-5955) + 웹셸 침해 체인 등 다단계 공격 그룹화
-  - **시그니처 탐지**: 원격 코드 실행(ThinkPHP RCE / OS 명령어 삽입 / 악성 봇넷 UA), 웹셸(WebShell), SQL 인젝션(SQLi), 경로 탐색(LFI), XSS, 민감 설정·백업 파일 노출(`.env`, `.git`, `.backup`), CMS/관리자 탐색, 취약점 스캐너 UA, 위험 HTTP 메서드
+  - **시그니처 탐지**: 원격 코드 실행(ThinkPHP RCE / Rejetto HFS CVE-2014-6287 매크로·VBScript 드로퍼 / OS 명령어 삽입 / 악성 봇넷 UA), 웹셸(WebShell · 업로드/이미지 폴더 내 실행 스크립트 · 파일 업로드 악용), SQL 인젝션(SQLi), 경로 탐색(LFI), XSS, 민감 설정·백업 파일 노출(`.env`, `.git`, `.backup`), CMS/관리자 탐색, 취약점 스캐너 UA, 위험 HTTP 메서드, **인포스틸러/C2 통신 패턴(Lumma · AMOS · ClickFix/Macfinder 스테이저 및 자격 증명 유출)**
   - **행위 기반 탐지**: 인증 실패·로그인 무차별 대입(Brute Force), 대량 404 디렉터리 스캔, 반복 403 접근 거부, 5xx 서버 오류 유발, 단시간 대량 요청(HTTP Flood)
   - **사용자 정의 JSON 규칙**: `Rules/custom_rules.json` 편집 후 상단 **규칙 다시 적용** 버튼으로 즉시 재분석
 - **Shodan 온디맨드 공격자 IP 위협 인텔리전스 조회 (API 비용 절감)**
